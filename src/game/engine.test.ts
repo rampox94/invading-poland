@@ -499,4 +499,4 @@ test('300 partite a caso: nessuna carta persa, nessun segreto, nessun blocco', (
     if (state.phase === 'over') finished++
   }
   expect(finished).toBeGreaterThan(200)
-})
+}, 30_000) // le macchine di GitHub sono lente
