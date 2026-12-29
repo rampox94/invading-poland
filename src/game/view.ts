@@ -16,6 +16,7 @@ export function viewFor(state: GameState, id: PlayerId): View {
       name: p.name,
       score: p.score,
       connected: p.connected,
+      isBot: p.isBot,
       isHost: isHost(state, p.id),
       isJudge: p.id === state.judge,
       isWaiting: state.waiting.includes(p.id),

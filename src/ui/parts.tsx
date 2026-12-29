@@ -41,7 +41,16 @@ export function Black(props: { card: BlackCard; cards?: WhiteCard[]; className?:
   )
 }
 
-export const nameOf = (view: View, player: PlayerView) => (player.id === view.me ? `${player.name} (tu)` : player.name)
+/** Un nome. Accanto a quello di un bot c'è un robot. */
+export function Name({ player, view }: { player: PlayerView; /** Se c'è, segna anche il proprio nome. */ view?: View }) {
+  if (!player.isBot) return view?.me === player.id ? `${player.name} (tu)` : player.name
+  return (
+    <span className="bot">
+      <Icon name="robot" label="Bot" />
+      {player.name}
+    </span>
+  )
+}
 
 export const Points = ({ count }: { count: number }) => (
   <span className="points" role="img" aria-label={`${count} ${count === 1 ? 'punto' : 'punti'}`}>

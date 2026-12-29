@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { MAX_GOAL, MAX_PLAYERS, MIN_PLAYERS } from '../game/engine'
+import { countPresent, MAX_GOAL, MAX_PLAYERS, MIN_PLAYERS } from '../game/engine'
 import type { PlayerId, View } from '../game/types'
 import type { HostTable } from '../net/host'
 import type { Problem } from '../net/problem'
 import { Icon } from './Icon'
 import { Invite } from './Invite'
-import { Away, Button, nameOf, Points, Row, Screen, Sheet } from './parts'
+import { Away, Button, Name, Points, Row, Screen, Sheet } from './parts'
 import { Permissions } from './Permissions'
 
 /** La stanza di chi ospita: prima della partita e, durante, per far entrare o rientrare qualcuno. */
@@ -17,9 +17,9 @@ export function Room({ table, onPlay, onClosed }: { table: HostTable; onPlay(): 
   const { view } = table
   const { players, goal, phase } = view
   const isPlaying = phase !== 'lobby' && phase !== 'over'
-  const missing = MIN_PLAYERS - players.filter(p => p.connected).length
-  // Al completo il QR serve solo a chi deve rientrare.
-  const canEnter = players.length < MAX_PLAYERS || players.some(p => !p.connected)
+  const missing = MIN_PLAYERS - countPresent(view)
+  // Al completo il QR serve solo a chi deve rientrare, o a chi prende il posto di un bot.
+  const canEnter = players.length < MAX_PLAYERS || players.some(p => !p.connected || p.isBot)
 
   // Chi arriva si vede subito, anche se la lista è lunga.
   const count = useRef(players.length)
@@ -86,9 +86,19 @@ export function Room({ table, onPlay, onClosed }: { table: HostTable; onPlay(): 
               </>
             }
           >
-            {nameOf(view, p)}
+            <Name view={view} player={p} />
           </Row>
         ))}
+        {missing > 0 && players.length < MAX_PLAYERS && (
+          <li>
+            <button type="button" className="row free" onClick={() => table.addBot()}>
+              <span className="bot">
+                <Icon name="robot" />
+                Aggiungi un bot
+              </span>
+            </button>
+          </li>
+        )}
       </ul>
       {isPlaying ? (
         <Button onClick={onPlay}>Torna al gioco</Button>

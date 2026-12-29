@@ -16,7 +16,9 @@ export interface Player {
   name: string
   score: number
   hand: WhiteCard[]
+  /** I bot stanno sul telefono di chi ospita: ci sono sempre. */
   connected: boolean
+  isBot: boolean
 }
 
 export interface Submission {
@@ -86,6 +88,8 @@ export type Action =
   // Solo chi ospita
   | { type: 'goal'; by: PlayerId; goal: number }
   | { type: 'start'; by: PlayerId }
+  /** Un bot occupa un posto, finché si è in meno del minimo. */
+  | { type: 'addBot'; by: PlayerId; name: string }
   /** Salta chi non risponde. Se è il giudice se ne pesca un altro, e il turno in corso si annulla. */
   | { type: 'skip'; by: PlayerId; player: PlayerId }
   | { type: 'remove'; by: PlayerId; player: PlayerId }
@@ -95,6 +99,7 @@ export interface PlayerView {
   name: string
   score: number
   connected: boolean
+  isBot: boolean
   isHost: boolean
   isJudge: boolean
   /** Manca ancora la sua risposta in questo turno. */

@@ -199,3 +199,43 @@ test('l’undicesimo giocatore viene rifiutato con una spiegazione', () => {
   expect(r.host.view.players).toHaveLength(10)
   expect(r.players[9].guest.goodbye).toMatch('al completo')
 })
+
+test('da soli con due bot la partita va avanti fino alla fine, e chiusa non torna', () => {
+  const r = room(0)
+  r.host.setGoal(2)
+  r.host.addBot()
+  r.host.addBot()
+  r.host.addBot()
+  expect(r.host.notice?.text).toMatch('solo per arrivare a 3')
+  r.host.start()
+  const isMine = () => r.host.view.players[0].isJudge
+  for (let i = 0; i < 400 && r.host.view.phase !== 'over'; i++) {
+    const { phase, answers } = r.host.view
+    if (phase === 'announce' && isMine()) begin([r.host])
+    else if (phase === 'answer') everyonePlays([r.host])
+    else if (phase === 'judge' && isMine()) {
+      readAll([r.host])
+      r.host.move({ type: 'choose', choice: answers.length - 1 })
+    } else if (phase === 'result') r.host.move({ type: 'close' })
+    vi.advanceTimersByTime(1000)
+  }
+  expect(r.host.view.phase).toBe('over')
+  expect(r.host.notice?.id).toBe(1)
+
+  r.host.start()
+  r.host.close()
+  vi.runAllTimers()
+  expect(HostTable.hasSaved(r.store)).toBe(false)
+})
+
+test('dopo una ricarica di chi ospita i bot sono ancora al tavolo e giocano', () => {
+  const r = room(1)
+  r.host.addBot()
+  r.host.start()
+  begin(seats(r))
+  const resumed = HostTable.resume(r.store)!
+  expect(resumed.view.players.map(p => p.connected)).toEqual([true, false, true])
+  expect(resumed.view.players[2].hasPlayed).toBe(false)
+  vi.advanceTimersByTime(10_000)
+  expect(resumed.view.players[2].hasPlayed).toBe(true)
+})

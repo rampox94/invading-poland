@@ -44,6 +44,17 @@ const SHAPES = {
       <rect x="11.5" y="19.6" width="11.5" height="3.2" rx="1.2" />
     </>
   ),
+  robot: (
+    <>
+      <path className="stroke" strokeWidth="2.4" d="M12 7V3.4" />
+      <circle cx="12" cy="2.8" r="1.8" />
+      <path
+        fillRule="evenodd"
+        d="M6 6.5h12a3 3 0 0 1 3 3V18a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V9.5a3 3 0 0 1 3-3zM8.5 10.2a1.9 1.9 0 1 0 0 3.8a1.9 1.9 0 1 0 0-3.8zM15.5 10.2a1.9 1.9 0 1 0 0 3.8a1.9 1.9 0 1 0 0-3.8zM8 16.2v1.9h8v-1.9z"
+      />
+      <path d="M0 11.5h1.8v5H0zM22.2 11.5H24v5h-1.8z" />
+    </>
+  ),
   unlink: (
     <path
       className="stroke"

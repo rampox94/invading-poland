@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { countPresent, MIN_PLAYERS } from '../game/engine'
 import type { PlayerView, View, WhiteCard } from '../game/types'
 import type { Move, Table } from '../net/table'
 import { useDealt } from './hooks'
 import { Dots, Icon } from './Icon'
 import { Judge } from './Judge'
 import { fly } from './motion'
-import { Away, Black, Button, nameOf, PeopleButton, Points, Row, Screen } from './parts'
+import { Away, Black, Button, Name, PeopleButton, Points, Row, Screen } from './parts'
 import { Pile } from './Pile'
 
 /** Quello che può fare in più chi ospita. */
@@ -103,7 +104,7 @@ function Lobby({ view }: { view: View }) {
       <ul className="list">
         {view.players.map(p => (
           <Row key={p.id} end={p.isHost ? <small>Ospita</small> : !p.connected && <Away />}>
-            {nameOf(view, p)}
+            <Name view={view} player={p} />
           </Row>
         ))}
       </ul>
@@ -135,6 +136,9 @@ function Announce({ view, me, judge, move, controls }: Turn) {
       <div className="low">
         {isMine ? (
           <Button onClick={() => move({ type: 'begin' })}>Inizia il turno</Button>
+        ) : judge?.isBot && countPresent(view) < MIN_PLAYERS ? (
+          // Un bot non può dire a voce che manca qualcuno.
+          controls ? <Button onClick={controls.onRoom}>Mancano giocatori: aggiungine</Button> : <p>Mancano giocatori: aspettiamo chi ospita.</p>
         ) : judge?.connected ? (
           <p>
             Aspettiamo che {judge.name} inizi il turno <Dots label="In attesa" />
@@ -230,7 +234,7 @@ function Waiting({ view, me, band, controls }: Turn) {
                 : <small>Dal prossimo turno</small>
               }
             >
-              {nameOf(view, p)}
+              <Name view={view} player={p} />
             </Row>
           ))}
       </ul>
@@ -239,14 +243,14 @@ function Waiting({ view, me, band, controls }: Turn) {
 }
 
 /** Gli altri, mentre il giudice legge: vedono solo le risposte che lui rivela. */
-function Listen({ view, band }: Turn) {
+function Listen({ view, judge, band }: Turn) {
   return (
     <Screen className="fixed">
       {band}
       {view.answers.length ? (
         <Pile card={view.black!} answers={view.answers.map(a => a.cards!)} isComplete={isAllShown(view)} />
       ) : (
-        <h2>Ascoltate: le risposte compaiono quando le rivela.</h2>
+        <h2>{judge?.isBot ? 'Le risposte compaiono una alla volta.' : 'Ascoltate: le risposte compaiono quando le rivela.'}</h2>
       )}
     </Screen>
   )
@@ -266,11 +270,12 @@ function Result({ view, me, judge, move, band }: Turn) {
   const winner = view.players.find(p => p.id === view.winner)
   const isMine = view.winner === view.me
   const isLast = !!winner && winner.score >= view.goal
-  // Se il giudice non c'è più, il turno lo chiude chi ospita.
-  const canClose = me.isJudge || (me.isHost && !judge?.connected)
-  const nameOfAuthor = (id: number | null) => {
+  // Se il giudice non c'è più, o è un bot, il turno lo chiude chi ospita.
+  const isJudgeThere = !!judge?.connected && !judge.isBot
+  const canClose = me.isJudge || (me.isHost && !isJudgeThere)
+  const authorOf = (id: number | null) => {
     const author = view.players.find(p => p.id === id)
-    return author ? nameOf(view, author) : 'Chi è uscito'
+    return author ? <Name view={view} player={author} /> : 'Chi è uscito'
   }
   const rest = step === 'rest' ? 'appear' : 'unseen'
   return (
@@ -278,8 +283,11 @@ function Result({ view, me, judge, move, band }: Turn) {
       {band}
       <div className="body">
         <div className={step === 'card' ? 'unseen won' : 'won'} role="status">
-          <h2>{isMine ? 'Il punto è tuo' : 'Punto a'}</h2>
-          <h1>{isMine ? 'Hai vinto!' : (winner?.name ?? 'Chi è uscito')}</h1>
+          <h2 className={winner?.isBot ? 'bot' : ''}>
+            {isMine ? 'Il punto è tuo' : 'Punto a'}
+            {winner?.isBot && <Icon name="robot" label="un bot" />}
+          </h2>
+          <h1 className={winner?.isBot ? 'long' : ''}>{isMine ? 'Hai vinto!' : (winner?.name ?? 'Chi è uscito')}</h1>
         </div>
         <Black className="best" card={view.black!} cards={best?.cards ?? []} />
         <div className={`rest ${rest}`}>
@@ -288,7 +296,7 @@ function Result({ view, me, judge, move, band }: Turn) {
             {view.answers
               .filter(a => a !== best)
               .map(({ cards, player }, i) => (
-                <Row key={i} end={nameOfAuthor(player)}>
+                <Row key={i} end={authorOf(player)}>
                   <small>{cards!.join(' / ')}</small>
                 </Row>
               ))}
@@ -297,7 +305,7 @@ function Result({ view, me, judge, move, band }: Turn) {
             {byScore(view).map(p => (
               <span key={p.id}>
                 {p.isJudge && <Icon name="gavel" label="Giudice" />}
-                {p.name}
+                <Name player={p} />
                 <Points count={p.score} />
               </span>
             ))}
@@ -310,7 +318,7 @@ function Result({ view, me, judge, move, band }: Turn) {
         </div>
       ) : (
         <p className={rest}>
-          {judge?.connected ? judge.name : hostOf(view).name} chiude il turno quando vuole <Dots label="In attesa" />
+          {isJudgeThere ? judge.name : hostOf(view).name} chiude il turno quando vuole <Dots label="In attesa" />
         </p>
       )}
     </Screen>
@@ -334,7 +342,9 @@ function Final({ view, controls }: { view: View; controls?: HostControls }) {
       <ol className="ranking">
         {ranking.map(p => (
           <li key={p.id}>
-            <span>{p.name}</span>
+            <span>
+              <Name player={p} />
+            </span>
             <i style={{ width: `${(p.score / top) * 100}%` }} />
             <Points count={p.score} />
           </li>

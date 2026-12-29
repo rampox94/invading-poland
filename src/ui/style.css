@@ -158,6 +158,8 @@ h2 { font-size: 1.4rem; line-height: 1.1; font-weight: 900; letter-spacing: -0.0
 .row small { font-size: 0.9rem; font-weight: 500; }
 .row .end { flex-shrink: 0; max-width: 55%; display: flex; align-items: center; gap: 0.5rem; overflow-wrap: anywhere; }
 .end > .icon:only-child { animation: stamp 0.3s; }
+.row.free { border: 2px dashed; background: transparent; }
+.bot { display: inline-flex; align-items: center; gap: 0.4rem; max-width: 100%; vertical-align: middle; }
 .away { display: inline-flex; align-items: center; gap: 0.4rem; white-space: nowrap; font-size: 0.94rem; }
 .points { display: inline-flex; align-items: center; gap: 0.25rem; }
 .points .icon { color: var(--ink); width: 1.05em; height: 1.05em; }
@@ -289,6 +291,7 @@ nav button { min-height: 2.75rem; padding: 0; border: 0; background: transparent
 .body h1, .body h2, .body p { margin: 0; }
 .won { transform-origin: left; animation: win 0.42s cubic-bezier(0.2, 0.8, 0.2, 1); }
 .won h1 { font-size: min(17vw, 4.4rem); line-height: 0.95; letter-spacing: -0.03em; }
+.won h1.long { font-size: min(14vw, 4.4rem); }
 .best { animation: zoom 0.48s cubic-bezier(0.2, 0.8, 0.2, 1); }
 .rest { display: grid; gap: 0.9rem; }
 .scores { display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; font-weight: 700; }
@@ -302,6 +305,10 @@ nav button { min-height: 2.75rem; padding: 0; border: 0; background: transparent
 .ranking { gap: 0.9rem; }
 .ranking li { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr) 3rem; align-items: center; gap: 0.75rem; font-size: 1.12rem; font-weight: 700; }
 .ranking li > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Più spazio ai nomi, che hanno anche il robot. In linea, così quelli lunghi finiscono con i puntini. */
+.ranking:has(.bot) li { grid-template-columns: 9.5rem minmax(0, 1fr) 3rem; }
+.ranking .bot { display: inline; }
+.ranking .bot .icon { margin-right: 0.35rem; vertical-align: -0.3em; }
 .ranking i { display: block; height: 1.75rem; border-radius: 0.5rem; background: var(--ink); }
 .ranking .points { justify-content: flex-end; font-size: 1.35rem; font-weight: 900; }
 .ranking .points .icon { width: 0.9em; height: 0.9em; }

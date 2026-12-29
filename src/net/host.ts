@@ -1,3 +1,4 @@
+import { botMove, botName, botPause } from '../game/bots'
 import { createGame, InvalidMove, isHost, reduce } from '../game/engine'
 import type { Action, BlackCard, GameState, PlayerId, View, WhiteCard } from '../game/types'
 import { viewFor } from '../game/view'
@@ -16,11 +17,14 @@ type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
 export class HostTable extends Table {
   view: View
   private readonly links = new Map<PlayerId, Connection>()
+  /** Cosa sta per fare ogni bot. */
+  private readonly plans = new Map<PlayerId, { what: string; timer: ReturnType<typeof setTimeout> }>()
 
   private constructor(private state: GameState, private readonly store: Store) {
     super()
     this.view = viewFor(state, this.me)
     this.save()
+    this.wakeBots()
   }
 
   static create(cards: { black: BlackCard[]; white: WhiteCard[] }, me: Me, store: Store = localStorage) {
@@ -33,7 +37,7 @@ export class HostTable extends Table {
       const saved = JSON.parse(store.getItem(SAVED) ?? 'null')
       if (saved?.version !== SAVE_VERSION) return null
       const state: GameState = saved.state
-      for (const player of state.players) player.connected = isHost(state, player.id)
+      for (const player of state.players) player.connected = isHost(state, player.id) || player.isBot
       return new HostTable(state, store)
     } catch {
       return null
@@ -57,6 +61,9 @@ export class HostTable extends Table {
   setGoal(goal: number) {
     this.act({ type: 'goal', by: this.me, goal })
   }
+  addBot() {
+    this.act({ type: 'addBot', by: this.me, name: botName(this.state) })
+  }
   skip(player: PlayerId) {
     this.act({ type: 'skip', by: this.me, player })
   }
@@ -71,6 +78,9 @@ export class HostTable extends Table {
   close() {
     for (const link of this.links.values()) this.dismiss(link, 'Chi ospita ha chiuso la partita.')
     this.links.clear()
+    // Una mossa in ritardo salverebbe di nuovo la partita appena dimenticata.
+    for (const { timer } of this.plans.values()) clearTimeout(timer)
+    this.plans.clear()
     this.store.removeItem(SAVED)
   }
 
@@ -158,7 +168,32 @@ export class HostTable extends Table {
     this.save()
     this.view = viewFor(this.state, this.me)
     for (const [id, link] of this.links) this.tell(link, { type: 'view', view: viewFor(this.state, id) })
+    this.wakeBots()
     this.changed()
+  }
+
+  /** Ogni bot che ha qualcosa da fare la fa dopo una pausa. Se nel frattempo il gioco va avanti, ci ripensa. */
+  private wakeBots() {
+    const { players, round } = this.state
+    const moves = new Map(players.filter(p => p.isBot).map(p => [p.id, botMove(this.state, p.id)]))
+    for (const [id, { what, timer }] of this.plans) {
+      if (what === `${round} ${moves.get(id)?.type}`) continue
+      clearTimeout(timer)
+      this.plans.delete(id)
+    }
+    for (const [id, move] of moves) {
+      if (!move || this.plans.has(id)) continue
+      const timer = setTimeout(() => this.playBot(id), botPause(this.state, move))
+      this.plans.set(id, { what: `${round} ${move.type}`, timer })
+    }
+  }
+
+  private playBot(id: PlayerId) {
+    this.plans.delete(id)
+    const move = botMove(this.state, id)
+    const error = move && this.attempt({ ...move, by: id })
+    if (error) log(`Bot ${id}: ${error}`)
+    else if (move) this.publish()
   }
 
   private save() {

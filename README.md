@@ -4,7 +4,7 @@ Versione web, giocabile tra amici nella stessa stanza, di un gioco di carte in i
 
 ## Come si gioca
 
-La pagina è <https://marcopetreri.github.io/invading-poland/>. Servono da 3 a 10 telefoni collegati allo stesso Wi-Fi, niente app e niente account.
+La pagina è <https://marcopetreri.github.io/invading-poland/>. Si gioca da 3 a 10, ognuno con il suo telefono collegato allo stesso Wi-Fi: niente app e niente account. Se siete in meno di 3, i posti che mancano li prendono i bot.
 
 **Collegarsi**
 1. Aprite tutti la pagina e scrivete il vostro nome.
@@ -19,6 +19,12 @@ Se la stanza è rumorosa, chi ospita tocca "Usa due QR": al posto del suono, chi
 2. Il giudice scopre le risposte una alla volta, le legge ad alta voce e poi le rivela a tutti.
 3. Sceglie la migliore: chi l'ha giocata prende un punto e giudica il turno dopo.
 4. Vince chi arriva per primo a 7 punti. Il numero si cambia prima di iniziare.
+
+**Giocare con i bot**
+- Finché i giocatori collegati sono meno di 3, nella stanza chi ospita trova "Aggiungi un bot". Vale anche a partita iniziata, se qualcuno se ne va: il bot gioca dal turno successivo.
+- I bot giocano carte a caso, fanno punti e possono vincere. Le loro risposte si riconoscono solo dopo la scelta del giudice.
+- Il giudice è sempre una persona. Solo se ce n'è una sola possono giudicare anche i bot.
+- Se il tavolo è al completo e arriva una persona, un bot le lascia il posto.
 
 La prima volta il telefono chiede dei permessi. Da Android 17 serve anche "Dispositivi nelle vicinanze": la pagina spiega come darlo.
 

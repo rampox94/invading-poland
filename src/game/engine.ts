@@ -44,7 +44,7 @@ export function reduce(previous: GameState, action: Action, random: Random = Mat
   const state = structuredClone(previous)
   switch (action.type) {
     case 'join':
-      join(state, action.key, action.name)
+      join(state, action.key, action.name, random)
       break
     case 'disconnect':
       find(state, action.by).connected = false
@@ -81,6 +81,11 @@ export function reduce(previous: GameState, action: Action, random: Random = Mat
       ensure(state.phase === 'lobby' || state.phase === 'over', 'La partita è già iniziata.')
       start(state, random)
       break
+    case 'addBot':
+      ensure(isHost(state, action.by), 'Può farlo solo chi ospita.')
+      ensure(countPresent(state) < MIN_PLAYERS, `I bot servono solo per arrivare a ${MIN_PLAYERS} giocatori.`)
+      sit(state, { key: '', name: action.name, isBot: true })
+      break
     case 'skip':
       ensure(isHost(state, action.by), 'Può farlo solo chi ospita.')
       skip(state, action.player, random)
@@ -102,13 +107,26 @@ function find(state: GameState, id: PlayerId): Player {
   return player
 }
 
-function join(state: GameState, key: string, rawName: string) {
+function join(state: GameState, key: string, name: string, random: Random) {
   ensure(key, 'Manca l’identificativo del giocatore.')
   const known = state.players.find(p => p.key === key)
   if (known) {
     known.connected = true
     return
   }
+  if (state.players.length >= MAX_PLAYERS) makeRoom(state, random)
+  sit(state, { key, name, isBot: false })
+}
+
+/** Al completo, un bot lascia il posto a una persona. Se possibile non il giudice, che farebbe annullare il turno. */
+function makeRoom(state: GameState, random: Random) {
+  const bots = state.players.filter(p => p.isBot)
+  const leaving = bots.find(p => p.id !== state.judge) ?? bots[0]
+  if (leaving) remove(state, leaving.id, random)
+}
+
+/** I bot hanno la chiave vuota, che `join` rifiuta: nessuno può entrare al posto loro. */
+function sit(state: GameState, { key, name: rawName, isBot }: Pick<Player, 'key' | 'name' | 'isBot'>) {
   const name = rawName.replace(/\s+/g, ' ').trim().slice(0, MAX_NAME)
   ensure(name, 'Scrivi un nome.')
   ensure(state.players.length < MAX_PLAYERS, `La partita è al completo: massimo ${MAX_PLAYERS} giocatori.`)
@@ -116,7 +134,7 @@ function join(state: GameState, key: string, rawName: string) {
   let free = name
   for (let n = 2; isTaken(free); n++) free = `${name} ${n}`
   // A partita iniziata riceve le carte dal turno successivo.
-  state.players.push({ id: state.nextId++, key, name: free, score: 0, hand: [], connected: true })
+  state.players.push({ id: state.nextId++, key, name: free, score: 0, hand: [], connected: true, isBot })
 }
 
 function start(state: GameState, random: Random) {
@@ -138,9 +156,17 @@ function start(state: GameState, random: Random) {
   announce(state, random, champion)
 }
 
+export const countPresent = ({ players }: { players: { connected: boolean }[] }) => players.filter(p => p.connected).length
+
 function requirePlayers(state: GameState) {
-  const present = state.players.filter(p => p.connected).length
-  ensure(present >= MIN_PLAYERS, `Servono almeno ${MIN_PLAYERS} giocatori collegati.`)
+  ensure(countPresent(state) >= MIN_PLAYERS, `Servono almeno ${MIN_PLAYERS} giocatori collegati. Chi ospita può aggiungere un bot.`)
+}
+
+/** Chi può fare il giudice. Leggere ad alta voce è da persone: i bot giudicano solo se ce n'è una sola. */
+function candidates(state: GameState): Player[] {
+  const present = state.players.filter(p => p.connected)
+  const people = present.filter(p => !p.isBot)
+  return people.length > 1 ? people : present
 }
 
 /** Le carte giocate vanno negli scarti. */
@@ -157,14 +183,14 @@ function clearTable(state: GameState) {
 function announce(state: GameState, random: Random, heir: PlayerId | null = null) {
   clearTable(state)
   state.lastJudge = state.judge
-  state.judge = state.players.some(p => p.id === heir && p.connected) ? heir : pickJudge(state, random, [state.lastJudge])
+  state.judge = candidates(state).some(p => p.id === heir) ? heir : pickJudge(state, random, [state.lastJudge])
   state.cancelled = null
   state.phase = 'announce'
 }
 
-/** A caso tra chi è collegato, se possibile non tra gli esclusi. Il primo escluso è il più importante. */
+/** A caso tra chi può giudicare, se possibile non tra gli esclusi. Il primo escluso è il più importante. */
 function pickJudge(state: GameState, random: Random, excluded: (PlayerId | null)[]): PlayerId {
-  const present = state.players.filter(p => p.connected)
+  const present = candidates(state)
   for (let count = excluded.length; ; count--) {
     const free = present.filter(p => !excluded.slice(0, count).includes(p.id))
     if (free.length || !count) return free[Math.floor(random() * free.length)].id
